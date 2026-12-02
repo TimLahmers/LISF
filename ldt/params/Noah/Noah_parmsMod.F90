@@ -195,6 +195,33 @@ contains
                      full_name="GMTED2010 30-arc-second topography height")
              endif
           endif
+
+          if (LDT_rc%lsm.eq."Noah-MP.5.0") then
+             call ESMF_ConfigGetAttribute(LDT_config, run_mmf, &
+                  label='Process Noah-MP-5.0 MMF groundwater parameters:', &
+                  DEFAULT= .false., rc=rc)
+             if (run_mmf) then
+                call set_param_attribs(Noah_struc(n)%fdepth,"FDEPTH",&
+                     units="m", &
+                     full_name="transmissivity e-folding depth")
+                call set_param_attribs(Noah_struc(n)%rechclim,"RECHCLIM",&
+                     units="mm", &
+                     full_name="climatological recharge")
+                call set_param_attribs(Noah_struc(n)%riverbed,"RIVERBED",&
+                     units="m", &
+                     full_name="riverbed elevation")
+                call set_param_attribs(Noah_struc(n)%eqwtd,"EQZWT",&
+                     units="m", &
+                     full_name="equilibrium water table depth")
+                !call set_param_attribs(Noah_struc(n)%areaxy,"AREAXY",&
+                !     units="km^2", &
+                !     full_name="area of the grid cell")
+                call set_param_attribs(Noah_struc(n)%hgtm,"HGTM",&
+                     units="m MSL", &
+                     full_name="GMTED2010 30-arc-second topography height")
+             endif
+
+          endif
        endif
     enddo
 
@@ -786,6 +813,20 @@ contains
           call LDT_writeNETCDFdataHeader(n,ftn,dimID,Noah_struc(n)%hgtm     )
        endif
     endif
+    if (LDT_rc%lsm.eq."Noah-MP.5.0") then
+       call ESMF_ConfigGetAttribute(LDT_config, run_mmf, &
+            label='Process Noah-MP-5.0 MMF groundwater parameters:', &
+            DEFAULT= .false., rc=rc)
+       if (run_mmf) then
+          call LDT_writeNETCDFdataHeader(n,ftn,dimID,Noah_struc(n)%fdepth   )
+          call LDT_writeNETCDFdataHeader(n,ftn,dimID,Noah_struc(n)%rechclim )
+          call LDT_writeNETCDFdataHeader(n,ftn,dimID,Noah_struc(n)%riverbed )
+          call LDT_writeNETCDFdataHeader(n,ftn,dimID,Noah_struc(n)%eqwtd    )
+          !call LDT_writeNETCDFdataHeader(n,ftn,dimID,Noah_struc(n)%areaxy   )
+          call LDT_writeNETCDFdataHeader(n,ftn,dimID,Noah_struc(n)%hgtm     )
+       endif
+    endif
+
   end subroutine NoahParms_writeHeader
 
   subroutine NoahParms_writeData(n,ftn)
@@ -814,6 +855,19 @@ contains
           call LDT_writeNETCDFdata(n,ftn,Noah_struc(n)%riverbed )
           call LDT_writeNETCDFdata(n,ftn,Noah_struc(n)%eqwtd    )
           call LDT_writeNETCDFdata(n,ftn,Noah_struc(n)%areaxy   )
+          call LDT_writeNETCDFdata(n,ftn,Noah_struc(n)%hgtm     )
+       endif
+    endif
+    if (LDT_rc%lsm.eq."Noah-MP.5.0") then
+       call ESMF_ConfigGetAttribute(LDT_config, run_mmf, &
+            label='Process Noah-MP-5.0 MMF groundwater parameters:', &
+            DEFAULT= .false., rc=rc)
+       if (run_mmf) then
+          call LDT_writeNETCDFdata(n,ftn,Noah_struc(n)%fdepth   )
+          call LDT_writeNETCDFdata(n,ftn,Noah_struc(n)%rechclim )
+          call LDT_writeNETCDFdata(n,ftn,Noah_struc(n)%riverbed )
+          call LDT_writeNETCDFdata(n,ftn,Noah_struc(n)%eqwtd    )
+          !call LDT_writeNETCDFdata(n,ftn,Noah_struc(n)%areaxy   )
           call LDT_writeNETCDFdata(n,ftn,Noah_struc(n)%hgtm     )
        endif
     endif
