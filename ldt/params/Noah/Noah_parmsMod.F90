@@ -213,9 +213,9 @@ contains
                 call set_param_attribs(Noah_struc(n)%eqwtd,"EQZWT",&
                      units="m", &
                      full_name="equilibrium water table depth")
-                !call set_param_attribs(Noah_struc(n)%areaxy,"AREAXY",&
-                !     units="km^2", &
-                !     full_name="area of the grid cell")
+                call set_param_attribs(Noah_struc(n)%areaxy,"AREAXY",&
+                     units="km^2", &
+                     full_name="area of the grid cell")
                 call set_param_attribs(Noah_struc(n)%hgtm,"HGTM",&
                      units="m MSL", &
                      full_name="GMTED2010 30-arc-second topography height")
@@ -822,7 +822,7 @@ contains
           call LDT_writeNETCDFdataHeader(n,ftn,dimID,Noah_struc(n)%rechclim )
           call LDT_writeNETCDFdataHeader(n,ftn,dimID,Noah_struc(n)%riverbed )
           call LDT_writeNETCDFdataHeader(n,ftn,dimID,Noah_struc(n)%eqwtd    )
-          !call LDT_writeNETCDFdataHeader(n,ftn,dimID,Noah_struc(n)%areaxy   )
+          call LDT_writeNETCDFdataHeader(n,ftn,dimID,Noah_struc(n)%areaxy   )
           call LDT_writeNETCDFdataHeader(n,ftn,dimID,Noah_struc(n)%hgtm     )
        endif
     endif
@@ -867,7 +867,7 @@ contains
           call LDT_writeNETCDFdata(n,ftn,Noah_struc(n)%rechclim )
           call LDT_writeNETCDFdata(n,ftn,Noah_struc(n)%riverbed )
           call LDT_writeNETCDFdata(n,ftn,Noah_struc(n)%eqwtd    )
-          !call LDT_writeNETCDFdata(n,ftn,Noah_struc(n)%areaxy   )
+          call LDT_writeNETCDFdata(n,ftn,Noah_struc(n)%areaxy   )
           call LDT_writeNETCDFdata(n,ftn,Noah_struc(n)%hgtm     )
        endif
     endif
