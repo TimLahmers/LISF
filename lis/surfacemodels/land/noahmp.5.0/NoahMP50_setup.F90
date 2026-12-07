@@ -365,7 +365,7 @@ subroutine NoahMP50_setup()
             do cidx = NOAHMP50_struc(n)%col_min, NOAHMP50_struc(n)%col_max
                 row = ridx - NOAHMP50_struc(n)%row_min + 1
                 col = cidx - NOAHMP50_struc(n)%col_min + 1
-                NOAHMP50_struc(n)%riverbed(cidx, ridx) = placeholder(col, row)
+                NOAHMP50_struc(n)%rechclim(cidx, ridx) = placeholder(col, row)
             enddo
         enddo
 
