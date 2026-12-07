@@ -180,6 +180,10 @@ module NoahMP50_lsmMod
      character*128      :: LDT_ncvar_eqzwt
      character*128      :: LDT_ncvar_rechclim
      character*128      :: LDT_ncvar_riverbed
+     character*128      :: LDT_ncvar_area
+     character*128      :: LDT_ncvar_topo 
+     character*128      :: LDT_ncvar_texture
+     character*128      :: LDT_ncvar_landcover
 
      !-------------------------------------------------------------------------
      ! ts, Count, rstInterval, outInterval
@@ -240,6 +244,30 @@ module NoahMP50_lsmMod
      integer            :: tdrn_opt
      integer            :: infdv_opt
      integer            :: urban_opt
+     integer            :: row_min, row_max, col_min, col_max ! TML: MMF 2D indices  
+     real, pointer      :: smoiseq(:,:,:)  ! TML: 2D states for MMF
+     real, pointer      :: smcwtd(:,:)     
+     real, pointer      :: deeprech(:,:)   
+     real, pointer      :: rech(:,:)       
+     real, pointer      :: wtd(:,:)        
+     real, pointer      :: qslat(:,:)      
+     real, pointer      :: qrfs(:,:)       
+     real, pointer      :: qsprings(:,:)   
+     real, pointer      :: fdepth(:,:)     ! TML: 2D params for MMF
+     real, pointer      :: area(:,:)       
+     real, pointer      :: topo(:,:)       
+     real, pointer      :: eqzwt(:,:)      
+     real, pointer      :: riverbed(:,:)   
+     real, pointer      :: rivercond(:,:)   
+     real, pointer      :: pexp(:,:)       
+     real, pointer      :: rechclim(:,:)   
+     real, pointer      :: qrf(:,:)        ! TML: 2D outputs for MMF
+     real, pointer      :: qspring(:,:)    
+     real, pointer      :: soil3d(:,:,:)   ! TML: Other 2D LSM variables for MMF
+     integer, pointer   :: soil2d(:,:)     
+     real, pointer      :: vege3d(:,:,:)   
+     integer, pointer   :: vege2d(:,:)    
+     integer,allocatable:: rct_idx(:,:)    !  TML: col, row, tile for MMF 
      type(NoahMP50dec), pointer :: noahmp50(:)
   end type NoahMP50_type_dec
 
@@ -255,7 +283,7 @@ contains
 ! !INTERFACE:
   subroutine NoahMP50_ini()
 ! !USES:
-    use LIS_coreMod, only : LIS_rc
+    use LIS_coreMod
     use LIS_logMod, only : LIS_verify, LIS_logunit
     use LIS_timeMgrMod, only : LIS_clock,  LIS_calendar, &
          LIS_update_timestep, LIS_registerAlarm
@@ -273,7 +301,7 @@ contains
 !  \end{description}
 !EOP
     implicit none
-    integer  :: n, t
+    integer  :: n, t, num_t, col, row  
     character*3 :: fnest
 
     external :: NoahMP50_readcrd
@@ -312,6 +340,8 @@ contains
                Noahmp50_struc(n)%nsoil))
           allocate(Noahmp50_struc(n)%noahmp50(t)%accetrani( &
                Noahmp50_struc(n)%nsoil))
+          allocate(NOAHMP50_struc(n)%noahmp50(t)%relsmc( &
+               NOAHMP50_struc(n)%nsoil))
        enddo
 
        ! initialize forcing variables to zeros
@@ -410,6 +440,78 @@ contains
        LIS_sfmodel_struc(n)%lyrthk(:) = &
             100*Noahmp50_struc(n)%sldpth(:)
        LIS_sfmodel_struc(n)%ts = Noahmp50_struc(n)%ts
+
+       ! TML: Added steps for MMF 2D Grids
+       if (NoahMP50_struc(n)%runsub_opt == 5) then
+
+           ! 2D Grid Indicies
+           NOAHMP50_struc(n)%row_min = 1
+           NOAHMP50_struc(n)%row_max = LIS_rc%lnr(n)
+           NOAHMP50_struc(n)%col_min = 1
+           NOAHMP50_struc(n)%col_max = LIS_rc%lnc(n)
+
+           allocate(NOAHMP50_struc(n)%rct_idx(NOAHMP50_struc(n)%col_min:NOAHMP50_struc(n)%col_max, &
+                                              NOAHMP50_struc(n)%row_min:NOAHMP50_struc(n)%row_max))
+                
+           NOAHMP50_struc(n)%rct_idx(:,:) = LIS_rc%udef 
+           do t = 1, LIS_rc%npatch(n, LIS_rc%lsm_index)
+               NOAHMP50_struc(n)%rct_idx(LIS_surface(n, LIS_rc%lsm_index)%tile(t)%col, &
+                                         LIS_surface(n, LIS_rc%lsm_index)%tile(t)%row) = t
+           enddo
+           
+           ! allocate 2D data structure for MMF 10 DEC 2021; Now all col x row TML
+           allocate(NOAHMP50_struc(n)%smoiseq(NOAHMP50_struc(n)%col_min:NOAHMP50_struc(n)%col_max, &
+                                               NOAHMP50_struc(n)%row_min:NOAHMP50_struc(n)%row_max, &
+                                               NOAHMP50_struc(n)%nsoil))
+           allocate(NOAHMP50_struc(n)%soil3d(NOAHMP50_struc(n)%col_min:NOAHMP50_struc(n)%col_max, &
+                                               NOAHMP50_struc(n)%row_min:NOAHMP50_struc(n)%row_max, &
+                                               LIS_rc%nsoiltypes)) ! 16 is the number of soil categories, hardcoded temporarily 
+           allocate(NOAHMP50_struc(n)%soil2d(NOAHMP50_struc(n)%col_min:NOAHMP50_struc(n)%col_max, &
+                                               NOAHMP50_struc(n)%row_min:NOAHMP50_struc(n)%row_max))
+           allocate(NOAHMP50_struc(n)%vege3d(NOAHMP50_struc(n)%col_min:NOAHMP50_struc(n)%col_max, &
+                                               NOAHMP50_struc(n)%row_min:NOAHMP50_struc(n)%row_max, &
+                                               LIS_rc%nsurfacetypes)) ! 20 is the number of surfacetype categories, hardcoded temporarily 
+           allocate(NOAHMP50_struc(n)%vege2d(NOAHMP50_struc(n)%col_min:NOAHMP50_struc(n)%col_max, &
+                                               NOAHMP50_struc(n)%row_min:NOAHMP50_struc(n)%row_max))
+
+           allocate(NOAHMP50_struc(n)%smcwtd(NOAHMP50_struc(n)%col_min:NOAHMP50_struc(n)%col_max, &
+                                              NOAHMP50_struc(n)%row_min:NOAHMP50_struc(n)%row_max))
+           allocate(NOAHMP50_struc(n)%deeprech(NOAHMP50_struc(n)%col_min:NOAHMP50_struc(n)%col_max, &
+                                              NOAHMP50_struc(n)%row_min:NOAHMP50_struc(n)%row_max))
+           allocate(NOAHMP50_struc(n)%rech(NOAHMP50_struc(n)%col_min:NOAHMP50_struc(n)%col_max, &
+                                              NOAHMP50_struc(n)%row_min:NOAHMP50_struc(n)%row_max))
+           allocate(NOAHMP50_struc(n)%wtd(NOAHMP50_struc(n)%col_min:NOAHMP50_struc(n)%col_max, &
+                                              NOAHMP50_struc(n)%row_min:NOAHMP50_struc(n)%row_max))
+           allocate(NOAHMP50_struc(n)%qslat(NOAHMP50_struc(n)%col_min:NOAHMP50_struc(n)%col_max, &
+                                              NOAHMP50_struc(n)%row_min:NOAHMP50_struc(n)%row_max))
+           allocate(NOAHMP50_struc(n)%qrfs(NOAHMP50_struc(n)%col_min:NOAHMP50_struc(n)%col_max, &
+                                              NOAHMP50_struc(n)%row_min:NOAHMP50_struc(n)%row_max))
+           allocate(NOAHMP50_struc(n)%qsprings(NOAHMP50_struc(n)%col_min:NOAHMP50_struc(n)%col_max, &
+                                              NOAHMP50_struc(n)%row_min:NOAHMP50_struc(n)%row_max))
+           allocate(NOAHMP50_struc(n)%fdepth(NOAHMP50_struc(n)%col_min:NOAHMP50_struc(n)%col_max, &
+                                              NOAHMP50_struc(n)%row_min:NOAHMP50_struc(n)%row_max))
+           allocate(NOAHMP50_struc(n)%area(NOAHMP50_struc(n)%col_min:NOAHMP50_struc(n)%col_max, &
+                                              NOAHMP50_struc(n)%row_min:NOAHMP50_struc(n)%row_max))
+           allocate(NOAHMP50_struc(n)%topo(NOAHMP50_struc(n)%col_min:NOAHMP50_struc(n)%col_max, &
+                                              NOAHMP50_struc(n)%row_min:NOAHMP50_struc(n)%row_max))
+           allocate(NOAHMP50_struc(n)%eqzwt(NOAHMP50_struc(n)%col_min:NOAHMP50_struc(n)%col_max, &
+                                              NOAHMP50_struc(n)%row_min:NOAHMP50_struc(n)%row_max))
+           allocate(NOAHMP50_struc(n)%riverbed(NOAHMP50_struc(n)%col_min:NOAHMP50_struc(n)%col_max, &
+                                              NOAHMP50_struc(n)%row_min:NOAHMP50_struc(n)%row_max))
+           allocate(NOAHMP50_struc(n)%rivercond(NOAHMP50_struc(n)%col_min:NOAHMP50_struc(n)%col_max, &
+                                              NOAHMP50_struc(n)%row_min:NOAHMP50_struc(n)%row_max))
+           allocate(NOAHMP50_struc(n)%pexp(NOAHMP50_struc(n)%col_min:NOAHMP50_struc(n)%col_max, &
+                                              NOAHMP50_struc(n)%row_min:NOAHMP50_struc(n)%row_max))
+           allocate(NOAHMP50_struc(n)%qrf(NOAHMP50_struc(n)%col_min:NOAHMP50_struc(n)%col_max, &
+                                              NOAHMP50_struc(n)%row_min:NOAHMP50_struc(n)%row_max))
+           allocate(NOAHMP50_struc(n)%qspring(NOAHMP50_struc(n)%col_min:NOAHMP50_struc(n)%col_max, &
+                                              NOAHMP50_struc(n)%row_min:NOAHMP50_struc(n)%row_max))
+           allocate(NOAHMP50_struc(n)%rechclim(NOAHMP50_struc(n)%col_min:NOAHMP50_struc(n)%col_max, &
+                                              NOAHMP50_struc(n)%row_min:NOAHMP50_struc(n)%row_max))
+
+
+
+       endif
     enddo
   end subroutine NoahMP50_ini
 end module NoahMP50_lsmMod

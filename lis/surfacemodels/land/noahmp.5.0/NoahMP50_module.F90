@@ -449,6 +449,7 @@ module NoahMP50_module
      real               :: rech
      real               :: pexp
      real               :: area
+     real               :: topo
      real               :: qrf
      real               :: qspring
      real               :: qslat
@@ -551,7 +552,7 @@ module NoahMP50_module
      real               :: chuc
      real               :: chv2
      real               :: chb2
-
+     real, pointer      :: relsmc(:)
      !for 557WW
      real :: tair_agl_min
      real :: rhmin

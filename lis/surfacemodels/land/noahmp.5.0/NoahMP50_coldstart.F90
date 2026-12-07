@@ -157,7 +157,7 @@ subroutine NoahMP50_coldstart(mtype)
            NoahmpIO%rechxy(1,1)      = 0.0
            NoahmpIO%deeprechxy(1,1)  = 0.0
            NoahmpIO%areaxy(1,1)      = 100.0
-           NoahmpIO%wtddt            = 30.0
+           NoahmpIO%wtddt            = NoahMP50_struc(n)%ts/60.0 ! convert to min.
            NoahmpIO%stepwtd          = 0
            NoahmpIO%dtbl             = NoahMP50_struc(n)%ts
            NoahmpIO%qrfsxy(1,1)      = 0.0
@@ -258,6 +258,37 @@ subroutine NoahMP50_coldstart(mtype)
      LIS_rc%hr = LIS_rc%shr
      LIS_rc%mn = LIS_rc%smn
      LIS_rc%ss = LIS_rc%sss
+
+     if (NoahmpIO%IOPT_RUNSUB == 5) then
+         call  mmf_start(n)
+     
+         write(LIS_logunit,*) "[INFO] MMF Initialization for Noah-MP 5.0 Complete"
+
+         ! Return dimensions back to 1-D    
+         NoahmpIO%xstart = 1
+         NoahmpIO%xend   = 1
+         NoahmpIO%ystart = 1
+         NoahmpIO%yend   = 1
+         NoahmpIO%ids    = NoahmpIO%xstart
+         NoahmpIO%ide    = NoahmpIO%xend
+         NoahmpIO%jds    = NoahmpIO%ystart
+         NoahmpIO%jde    = NoahmpIO%yend
+         NoahmpIO%kds    = 1
+         NoahmpIO%kde    = 2
+         NoahmpIO%its    = NoahmpIO%xstart
+         NoahmpIO%ite    = NoahmpIO%xend
+         NoahmpIO%jts    = NoahmpIO%ystart
+         NoahmpIO%jte    = NoahmpIO%yend
+         NoahmpIO%kts    = 1
+         NoahmpIO%kte    = 2
+         NoahmpIO%ims    = NoahmpIO%xstart
+         NoahmpIO%ime    = NoahmpIO%xend
+         NoahmpIO%jms    = NoahmpIO%ystart
+         NoahmpIO%jme    = NoahmpIO%yend
+         NoahmpIO%kms    = 1
+         NoahmpIO%kme    = 2
+ 
+     endif
 
      call LIS_date2time(LIS_rc%time, LIS_rc%doy, LIS_rc%gmt, LIS_rc%yr,  &
           LIS_rc%mo, LIS_rc%da, LIS_rc%hr, LIS_rc%mn, LIS_rc%ss)

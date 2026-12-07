@@ -63,7 +63,7 @@ subroutine NoahMP50_setup()
   implicit none
   integer           :: mtype
   integer           :: t, k, n
-  integer           :: col, row
+  integer           :: col, row, ridx, cidx
   real, allocatable :: placeholder(:,:)
   integer           :: soilcolor, vegtyp, soiltyp(4), slopetyp, croptype
 
@@ -300,6 +300,14 @@ subroutine NoahMP50_setup()
            row = LIS_surface(n, mtype)%tile(t)%row
            NoahMP50_struc(n)%noahmp50(t)%fdepth = placeholder(col, row)
         enddo
+        ! the 2-D array should solve the missing values of MMF parameters where landmask=0
+        do ridx = NOAHMP50_struc(n)%row_min, NOAHMP50_struc(n)%row_max
+            do cidx = NOAHMP50_struc(n)%col_min, NOAHMP50_struc(n)%col_max
+                row = ridx - NOAHMP50_struc(n)%row_min + 1
+                col = cidx - NOAHMP50_struc(n)%col_min + 1
+                NOAHMP50_struc(n)%fdepth(cidx, ridx) = placeholder(col, row) 
+            enddo
+        enddo
 
         ! read: equilibrium water table depth (m)
         write(LIS_logunit,*) &
@@ -311,6 +319,14 @@ subroutine NoahMP50_setup()
            col = LIS_surface(n, mtype)%tile(t)%col
            row = LIS_surface(n, mtype)%tile(t)%row
            NoahMP50_struc(n)%noahmp50(t)%eqzwt = placeholder(col, row)
+        enddo
+        ! the 2-D array should solve the missing values of MMF parameters where landmask=0
+        do ridx = NOAHMP50_struc(n)%row_min, NOAHMP50_struc(n)%row_max
+            do cidx = NOAHMP50_struc(n)%col_min, NOAHMP50_struc(n)%col_max
+                row = ridx - NOAHMP50_struc(n)%row_min + 1
+                col = cidx - NOAHMP50_struc(n)%col_min + 1
+                NOAHMP50_struc(n)%eqzwt(cidx, ridx) = placeholder(col, row)
+            enddo
         enddo
 
         ! read: riverbed depth (m)
@@ -324,6 +340,14 @@ subroutine NoahMP50_setup()
            row = LIS_surface(n, mtype)%tile(t)%row
            NoahMP50_struc(n)%noahmp50(t)%riverbed = placeholder(col, row)
         enddo
+        ! the 2-D array should solve the missing values of MMF parameters where landmask=0
+        do ridx = NOAHMP50_struc(n)%row_min, NOAHMP50_struc(n)%row_max
+            do cidx = NOAHMP50_struc(n)%col_min, NOAHMP50_struc(n)%col_max
+                row = ridx - NOAHMP50_struc(n)%row_min + 1
+                col = cidx - NOAHMP50_struc(n)%col_min + 1
+                NOAHMP50_struc(n)%riverbed(cidx, ridx) = placeholder(col, row)
+            enddo
+        enddo
 
         ! read: climatology recharge
         write(LIS_logunit,*) &
@@ -336,6 +360,117 @@ subroutine NoahMP50_setup()
            row = LIS_surface(n, mtype)%tile(t)%row
            NoahMP50_struc(n)%noahmp50(t)%rechclim = placeholder(col, row)
         enddo
+        ! the 2-D array should solve the missing values of MMF parameters where landmask=0
+        do ridx = NOAHMP50_struc(n)%row_min, NOAHMP50_struc(n)%row_max
+            do cidx = NOAHMP50_struc(n)%col_min, NOAHMP50_struc(n)%col_max
+                row = ridx - NOAHMP50_struc(n)%row_min + 1
+                col = cidx - NOAHMP50_struc(n)%col_min + 1
+                NOAHMP50_struc(n)%riverbed(cidx, ridx) = placeholder(col, row)
+            enddo
+        enddo
+
+        ! read: area
+        write(LIS_logunit,*) &
+             "[INFO] Noah-MP.5.0 reading parameter AREA from ", &
+             trim(LIS_rc%paramfile(n))
+        call LIS_read_param(n, trim(NoahMP50_struc(n)%LDT_ncvar_area), & 
+            placeholder)
+        do t = 1, LIS_rc%npatch(n, mtype)
+           col = LIS_surface(n, mtype)%tile(t)%col
+           row = LIS_surface(n, mtype)%tile(t)%row
+           NOAHMP50_struc(n)%noahmp50(t)%area = placeholder(col, row)*1E6 ! m2
+        enddo 
+        ! the 2-D array should solve the missing values of MMF parameters where landmask=0
+        do ridx = NOAHMP50_struc(n)%row_min, NOAHMP50_struc(n)%row_max
+            do cidx = NOAHMP50_struc(n)%col_min, NOAHMP50_struc(n)%col_max
+                row = ridx - NOAHMP50_struc(n)%row_min + 1
+                col = cidx - NOAHMP50_struc(n)%col_min + 1
+                NOAHMP50_struc(n)%area(cidx, ridx) = placeholder(col, row)
+            enddo
+        enddo
+
+        ! read: topo 
+        write(LIS_logunit,*) & 
+             "[INFO] Noah-MP.5.0 reading parameter TOPO/ELEVATION from ", &
+             trim(LIS_rc%paramfile(n))
+        call LIS_read_param(n, trim(NoahMP50_struc(n)%LDT_ncvar_topo), & 
+            placeholder)
+        do t = 1, LIS_rc%npatch(n, mtype)
+           col = LIS_surface(n, mtype)%tile(t)%col
+           row = LIS_surface(n, mtype)%tile(t)%row
+           NOAHMP50_struc(n)%noahmp50(t)%topo = placeholder(col, row)
+        enddo  
+        ! the 2-D array should solve the missing values of MMF parameters where landmask=0
+        do ridx = NOAHMP50_struc(n)%row_min, NOAHMP50_struc(n)%row_max
+            do cidx = NOAHMP50_struc(n)%col_min, NOAHMP50_struc(n)%col_max
+                row = ridx - NOAHMP50_struc(n)%row_min + 1
+                col = cidx - NOAHMP50_struc(n)%col_min + 1
+                NOAHMP50_struc(n)%area(cidx, ridx) = placeholder(col, row)
+            enddo
+        enddo
+
+        ! read: soiltype (2d)
+        write(LIS_logunit,*) &
+             "[INFO] Noah-MP.5.0 reading parameter TEXTURE from ", &
+             trim(LIS_rc%paramfile(n))
+        do k = 1, LIS_rc%nsoiltypes ! 16 is hardcoded temporarily 
+             call NOAHMP50_read_MULTILEVEL_param(n, &
+                 trim(NoahMP50_struc(n)%LDT_ncvar_texture), k, placeholder)
+             ! 2-D array  
+             do ridx = NOAHMP50_struc(n)%row_min, NOAHMP50_struc(n)%row_max
+                 do cidx = NOAHMP50_struc(n)%col_min, NOAHMP50_struc(n)%col_max
+                     row = ridx - NOAHMP50_struc(n)%row_min + 1
+                     col = cidx - NOAHMP50_struc(n)%col_min + 1
+                     NOAHMP50_struc(n)%soil3d(cidx, ridx, k) = placeholder(col, row) 
+                 enddo
+             enddo
+        enddo 
+
+        ! determine soil type
+        NOAHMP50_struc(n)%soil2d(:,:) = 1
+        do ridx = NOAHMP50_struc(n)%row_min, NOAHMP50_struc(n)%row_max
+            do cidx = NOAHMP50_struc(n)%col_min, NOAHMP50_struc(n)%col_max       
+                do k=2, LIS_rc%nsoiltypes
+                    if(NOAHMP50_struc(n)%soil3d(cidx, ridx, k) >  NOAHMP50_struc(n)%soil3d(cidx, ridx, NOAHMP50_struc(n)%soil2d(cidx,ridx))) then 
+                        NOAHMP50_struc(n)%soil2d(cidx,ridx) = k
+                    endif
+                enddo 
+            enddo
+        enddo
+
+        ! read: vegtype (2d)
+        write(LIS_logunit,*) & 
+            "[INFO] Noah-MP.5.0 reading parameter LANDCOVER from ", &
+            trim(LIS_rc%paramfile(n))
+        do k = 1, LIS_rc%nsurfacetypes ! 20 is hardcoded temporarily 
+            call NOAHMP50_read_MULTILEVEL_param(n, &
+                trim(NoahMP50_struc(n)%LDT_ncvar_landcover), k, placeholder)
+            ! 2-D array  
+            do ridx = NOAHMP50_struc(n)%row_min, NOAHMP50_struc(n)%row_max
+                do cidx = NOAHMP50_struc(n)%col_min, NOAHMP50_struc(n)%col_max
+                    row = ridx - NOAHMP50_struc(n)%row_min + 1
+                    col = cidx - NOAHMP50_struc(n)%col_min + 1
+                    NOAHMP50_struc(n)%vege3d(cidx, ridx, k) = placeholder(col, row) 
+                enddo
+            enddo
+        enddo    
+
+        ! determine vegetype 
+        NOAHMP50_struc(n)%vege2d(:,:) = 1 ! Crrently, we have 20 layers of land cover for LIS. However, there could be a 21st layer in HRLDAS. vegetation is set to 17 for such case
+        do ridx = NOAHMP50_struc(n)%row_min, NOAHMP50_struc(n)%row_max
+            do cidx = NOAHMP50_struc(n)%col_min, NOAHMP50_struc(n)%col_max        
+                do k=2, LIS_rc%nsurfacetypes
+                    if(NOAHMP50_struc(n)%vege3d(cidx, ridx, k) >  NOAHMP50_struc(n)%vege3d(cidx, ridx, NOAHMP50_struc(n)%vege2d(cidx,ridx))) then 
+                        NOAHMP50_struc(n)%vege2d(cidx,ridx) = k
+                    endif
+                enddo 
+                ! if the total fraction from layer 1 to layer 20 is no more than 0.5, this means there is the fraction of the 21st layer is >= 0.5, set the landcover type to be 17 as HRLDAS
+                if(.not. sum(NOAHMP50_struc(n)%vege3d(cidx, ridx, :))>0.5) then
+                    NOAHMP50_struc(n)%vege2d(cidx,ridx) = LIS_rc%waterclass
+                endif 
+            enddo
+        enddo
+
      endif
 
      ! MULTILEVEL reading spatial spatial parameters !

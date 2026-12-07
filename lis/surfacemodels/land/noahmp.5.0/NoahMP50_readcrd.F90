@@ -502,6 +502,10 @@ subroutine NoahMP50_readcrd()
      Noahmp50_struc(n)%LDT_ncvar_eqzwt          = 'EQZWT'
      Noahmp50_struc(n)%LDT_ncvar_rechclim       = 'RECHCLIM'
      Noahmp50_struc(n)%LDT_ncvar_riverbed       = 'RIVERBED'
+     Noahmp50_struc(n)%LDT_ncvar_topo           = 'HGTM'
+     Noahmp50_struc(n)%LDT_ncvar_area           = 'AREAXY'
+     Noahmp50_struc(n)%LDT_ncvar_texture        = 'TEXTURE'
+     Noahmp50_struc(n)%LDT_ncvar_landcover      = 'LANDCOVER'
   enddo
 
   !----------------------------------------------------------------------------
