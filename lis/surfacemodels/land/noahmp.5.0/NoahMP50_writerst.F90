@@ -21,7 +21,7 @@
 subroutine NoahMP50_writerst(n)
 ! !USES:
   use LIS_constantsMod, only : LIS_CONST_PATH_LEN
-  use LIS_coreMod, only    : LIS_rc, LIS_masterproc
+  use LIS_coreMod, only    : LIS_rc, LIS_masterproc, LIS_surface
   use LIS_fileIOMod, only  : LIS_create_output_directory, &
        LIS_create_restart_filename
   use LIS_logMod, only     : LIS_logunit, LIS_getNextUnitNumber, &
@@ -121,7 +121,7 @@ end subroutine NoahMP50_writerst
 subroutine NoahMP50_dump_restart(n, ftn, wformat)
 
 ! !USES:
-  use LIS_coreMod, only : LIS_rc
+  use LIS_coreMod, only : LIS_rc, LIS_surface
   use LIS_historyMod
   use NoahMP50_lsmMod
 
@@ -216,6 +216,7 @@ subroutine NoahMP50_dump_restart(n, ftn, wformat)
 !EOP
 
   integer :: l, t
+  integer :: row, col, ridx, cidx 
   real    :: tmptilen(LIS_rc%npatch(n, LIS_rc%lsm_index))
   integer :: dimID(11)
   integer :: sfcrunoff_ID
@@ -516,9 +517,9 @@ subroutine NoahMP50_dump_restart(n, ftn, wformat)
           "groundwater expotential parameter", &
           "-", vlevels=1, valid_min=-99999.0, valid_max=99999.0)
      ! write the header for state variable area
-     call LIS_writeHeader_restart(ftn, n, dimID, area_ID, "AREA", &
-          "river area", &
-          "m2", vlevels=1, valid_min=-99999.0, valid_max=99999.0)
+     !call LIS_writeHeader_restart(ftn, n, dimID, area_ID, "AREA", &
+     !     "river area", &
+     !     "m2", vlevels=1, valid_min=-99999.0, valid_max=99999.0)
      ! write the header for state variable qrf
      call LIS_writeHeader_restart(ftn, n, dimID, qrf_ID, "QRF", &
           "groundwater baseflow", &
@@ -901,6 +902,19 @@ subroutine NoahMP50_dump_restart(n, ftn, wformat)
   ! for MMF groundwater
   if (NoahMP50_struc(n)%runsub_opt == 5) then
 
+     !UPDATE 1D VARIABLES TO BE CONSITENT WITH 2D VARIABLES
+     do t=1, LIS_rc%npatch(n, LIS_rc%lsm_index)
+        col = LIS_surface(n, LIS_rc%lsm_index)%tile(t)%col
+        row = LIS_surface(n, LIS_rc%lsm_index)%tile(t)%row
+        cidx = col - NOAHMP50_struc(n)%col_min + 1
+        ridx = row - NOAHMP50_struc(n)%row_min + 1
+
+        NOAHMP50_struc(n)%noahmp50(t)%eqzwt = NOAHMP50_struc(n)%eqzwt(cidx, ridx)
+        NOAHMP50_struc(n)%noahmp50(t)%riverbed = NOAHMP50_struc(n)%riverbed(cidx, ridx)
+        NOAHMP50_struc(n)%noahmp50(t)%rivercond = NOAHMP50_struc(n)%rivercond(cidx, ridx)
+        NOAHMP50_struc(n)%noahmp50(t)%pexp = NOAHMP50_struc(n)%pexp(cidx, ridx)
+     enddo
+
      ! equilibrium volumetric soil moisture content
      do l=1, NoahMP50_struc(n)%nsoil
         tmptilen = 0
@@ -932,9 +946,10 @@ subroutine NoahMP50_dump_restart(n, ftn, wformat)
           varid=pexp_ID, dim=1, wformat=wformat)
 
      ! river area
-     call LIS_writevar_restart(ftn, n, LIS_rc%lsm_index, &
-          NoahMP50_struc(n)%noahmp50%area, &
-          varid=area_ID, dim=1, wformat=wformat)
+     ! TML: Not needed? Should be read from lis.config...
+     !call LIS_writevar_restart(ftn, n, LIS_rc%lsm_index, &
+     !     NoahMP50_struc(n)%noahmp50%area, &
+     !     varid=area_ID, dim=1, wformat=wformat)
 
      ! groundwater baseflow
      call LIS_writevar_restart(ftn, n, LIS_rc%lsm_index, &

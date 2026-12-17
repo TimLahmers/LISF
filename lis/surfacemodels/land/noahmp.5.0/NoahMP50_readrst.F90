@@ -22,7 +22,7 @@ subroutine NoahMP50_readrst()
 ! !USES:
   use ESMF
   use LIS_constantsMod, only : LIS_CONST_PATH_LEN
-  use LIS_coreMod, only    : LIS_rc
+  use LIS_coreMod, only    : LIS_rc, LIS_surface
   use LIS_fileIOMod
   use LIS_historyMod, only : LIS_readvar_restart
   use LIS_logMod, only     : LIS_logunit, LIS_endrun, &
@@ -106,6 +106,7 @@ subroutine NoahMP50_readrst()
   implicit none
 
   integer           :: t, l
+  integer           :: row, col, ridx, cidx
   integer           :: nc, nr, npatch
   integer           :: n
   integer           :: ftn
@@ -465,9 +466,9 @@ subroutine NoahMP50_readrst()
                 NoahMP50_struc(n)%noahmp50%pexp, &
                 varname="PEXP", wformat=wformat)
 
-           call LIS_readvar_restart(ftn, n, LIS_rc%lsm_index, &
-                NoahMP50_struc(n)%noahmp50%area, &
-                varname="AREA", wformat=wformat)
+           !call LIS_readvar_restart(ftn, n, LIS_rc%lsm_index, &
+           !     NoahMP50_struc(n)%noahmp50%area, &
+           !     varname="AREA", wformat=wformat)
 
            call LIS_readvar_restart(ftn, n, LIS_rc%lsm_index, &
                 NoahMP50_struc(n)%noahmp50%qrf, &
@@ -504,6 +505,19 @@ subroutine NoahMP50_readrst()
            call LIS_readvar_restart(ftn, n, LIS_rc%lsm_index, &
                 NoahMP50_struc(n)%noahmp50%eqzwt, &
                 varname="EQZWT", wformat=wformat)
+
+           do t=1, LIS_rc%npatch(n, LIS_rc%lsm_index)
+                col = LIS_surface(n, LIS_rc%lsm_index)%tile(t)%col
+                row = LIS_surface(n, LIS_rc%lsm_index)%tile(t)%row
+                cidx = col - NOAHMP50_struc(n)%col_min + 1
+                ridx = row - NOAHMP50_struc(n)%row_min + 1
+
+                NOAHMP50_struc(n)%eqzwt(cidx, ridx) = NOAHMP50_struc(n)%noahmp50(t)%eqzwt
+                NOAHMP50_struc(n)%riverbed(cidx, ridx) = NOAHMP50_struc(n)%noahmp50(t)%riverbed
+                NOAHMP50_struc(n)%rivercond(cidx, ridx) = NOAHMP50_struc(n)%noahmp50(t)%rivercond
+                NOAHMP50_struc(n)%pexp(cidx, ridx) = NOAHMP50_struc(n)%noahmp50(t)%pexp
+           enddo
+
         endif ! MMF groundwater
 
         ! for irrigation
