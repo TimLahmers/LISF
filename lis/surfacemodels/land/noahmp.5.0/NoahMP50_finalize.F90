@@ -56,6 +56,33 @@ subroutine NoahMP50_finalize()
         ! free momory for initial state variable
         deallocate(NoahMP50_struc(n)%init_smc)
         deallocate(NoahMP50_struc(n)%init_tslb)
+
+        ! deallocate MMF variables if active
+        if (NoahMP50_struc(n)%runsub_opt == 5) then
+            deallocate(NOAHMP50_struc(n)%smoiseq)
+            deallocate(NOAHMP50_struc(n)%smcwtd)
+            deallocate(NOAHMP50_struc(n)%deeprech)
+            deallocate(NOAHMP50_struc(n)%rech)
+            deallocate(NOAHMP50_struc(n)%wtd)
+            deallocate(NOAHMP50_struc(n)%qslat)
+            deallocate(NOAHMP50_struc(n)%qrfs)
+            deallocate(NOAHMP50_struc(n)%qsprings)
+            deallocate(NOAHMP50_struc(n)%fdepth)
+            deallocate(NOAHMP50_struc(n)%area)
+            deallocate(NOAHMP50_struc(n)%topo)
+            deallocate(NOAHMP50_struc(n)%eqzwt)
+            deallocate(NOAHMP50_struc(n)%riverbed)
+            deallocate(NOAHMP50_struc(n)%rivercond)
+            deallocate(NOAHMP50_struc(n)%pexp)
+            deallocate(NOAHMP50_struc(n)%qrf)
+            deallocate(NOAHMP50_struc(n)%qspring)
+            deallocate(NOAHMP50_struc(n)%rechclim)
+            deallocate(NOAHMP50_struc(n)%rct_idx)
+            deallocate(NOAHMP50_struc(n)%soil3d)
+            deallocate(NOAHMP50_struc(n)%soil2d)
+            deallocate(NOAHMP50_struc(n)%vege3d)
+            deallocate(NOAHMP50_struc(n)%vege2d)
+        endif
         
     end do ! nest loop
   
