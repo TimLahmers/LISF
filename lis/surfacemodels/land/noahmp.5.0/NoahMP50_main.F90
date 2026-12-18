@@ -28,16 +28,18 @@ subroutine NoahMP50_main(n)
   use LIS_vegDataMod,    only : LIS_lai, LIS_sai
   use NoahMP50_lsmMod
   use NoahmpIOVarType
+  use GroundWaterMmfMod
 
   implicit none
 ! !ARGUMENTS:
   integer, intent(in)  :: n
   integer              :: t
   integer              :: i
+  integer              :: l
   real                 :: dt
   real                 :: lat, lon
   real                 :: tempval
-  integer              :: row, col, tid
+  integer              :: row, col, ridx, cidx, tid
   logical              :: alarmCheck
 
 !
@@ -59,12 +61,31 @@ subroutine NoahMP50_main(n)
   real                 :: TWS_out            ! terrestrial water storage [mm]
   real                 :: startsm, startswe, startint, startgw, endsm
 
+! Additional Local Variables for MMF:
+  integer :: min_row, max_row, min_col, max_col
+  integer              :: tmp_row, tmp_col 
+  integer              :: isurban  ! urban type 
+  real                 :: wtddt    ! 
+  real                 :: ddz      ! 
+  real                 :: totwater, deltat 
+  integer              :: isice
+  real, allocatable    :: mmf_relsmc(:, :, :)
+  real, allocatable    :: qrf(:, :)
+  real, allocatable    :: qspring(:, :)
+
   ! for 557WW
   real :: tmp_q2sat, tmp_es
   character*3 :: fnest
   REAL, PARAMETER:: LVH2O = 2.501000E+6 ! Latent heat for evapo for water
 
   external :: noahmp_driver_50
+
+  if ( (NoahMP50_struc(n)%irr_opt /= 0) .and. &
+         (NoahMP50_struc(n)%runsub_opt == 5) ) then
+        write(LIS_logunit, *) &
+           "[ERR] Irrigation scheme and MMF are not compatible."
+        call LIS_endrun
+  endif
 
   ! --------------------------------
   ! check NoahMP50 alarm. If alarm is ring, run model.
@@ -330,22 +351,23 @@ subroutine NoahMP50_main(n)
         endif
 
         ! for MMF groundwater
-        if (NoahmpIO%IOPT_RUNSUB == 5) then
-           NoahmpIO%fdepthxy(1,1)    = NoahMP50_struc(n)%noahmp50(t)%fdepth
-           NoahmpIO%eqzwt(1,1)       = NoahMP50_struc(n)%noahmp50(t)%eqzwt
-           NoahmpIO%riverbedxy(1,1)  = NoahMP50_struc(n)%noahmp50(t)%riverbed
-           NoahmpIO%rivercondxy(1,1) = NoahMP50_struc(n)%noahmp50(t)%rivercond
-           NoahmpIO%pexpxy(1,1)      = NoahMP50_struc(n)%noahmp50(t)%pexp
-           NoahmpIO%areaxy(1,1)      = NoahMP50_struc(n)%noahmp50(t)%area
-           NoahmpIO%qrfsxy(1,1)      = NoahMP50_struc(n)%noahmp50(t)%qrfs
-           NoahmpIO%qspringxy(1,1)   = NoahMP50_struc(n)%noahmp50(t)%qspring
-           NoahmpIO%qrfxy(1,1)       = NoahMP50_struc(n)%noahmp50(t)%qrf
-           NoahmpIO%qspringsxy(1,1)  = NoahMP50_struc(n)%noahmp50(t)%qsprings
-           NoahmpIO%qslatxy(1,1)     = NoahMP50_struc(n)%noahmp50(t)%qslat
-           NoahmpIO%rechclim(1,1)    = NoahMP50_struc(n)%noahmp50(t)%rechclim
-           NoahmpIO%rivermask(1,1)   = NoahMP50_struc(n)%noahmp50(t)%rivermask
-           NoahmpIO%nonriverxy(1,1)  = NoahMP50_struc(n)%noahmp50(t)%nonriver
-        endif
+        ! TML: Need to remove; MMF cannot be called in tile loop...
+        !if (NoahmpIO%IOPT_RUNSUB == 5) then
+        !   NoahmpIO%fdepthxy(1,1)    = NoahMP50_struc(n)%noahmp50(t)%fdepth
+        !   NoahmpIO%eqzwt(1,1)       = NoahMP50_struc(n)%noahmp50(t)%eqzwt
+        !   NoahmpIO%riverbedxy(1,1)  = NoahMP50_struc(n)%noahmp50(t)%riverbed
+        !   NoahmpIO%rivercondxy(1,1) = NoahMP50_struc(n)%noahmp50(t)%rivercond
+        !   NoahmpIO%pexpxy(1,1)      = NoahMP50_struc(n)%noahmp50(t)%pexp
+        !   NoahmpIO%areaxy(1,1)      = NoahMP50_struc(n)%noahmp50(t)%area
+        !   NoahmpIO%qrfsxy(1,1)      = NoahMP50_struc(n)%noahmp50(t)%qrfs
+        !   NoahmpIO%qspringxy(1,1)   = NoahMP50_struc(n)%noahmp50(t)%qspring
+        !   NoahmpIO%qrfxy(1,1)       = NoahMP50_struc(n)%noahmp50(t)%qrf
+        !   NoahmpIO%qspringsxy(1,1)  = NoahMP50_struc(n)%noahmp50(t)%qsprings
+        !   NoahmpIO%qslatxy(1,1)     = NoahMP50_struc(n)%noahmp50(t)%qslat
+        !   NoahmpIO%rechclim(1,1)    = NoahMP50_struc(n)%noahmp50(t)%rechclim
+        !   NoahmpIO%rivermask(1,1)   = NoahMP50_struc(n)%noahmp50(t)%rivermask
+        !   NoahmpIO%nonriverxy(1,1)  = NoahMP50_struc(n)%noahmp50(t)%nonriver
+        !endif
 
         ! get state variables
         NoahmpIO%sfcrunoff(1,1)   = NoahMP50_struc(n)%noahmp50(t)%sfcrunoff
@@ -601,21 +623,177 @@ subroutine NoahMP50_main(n)
            NoahMP50_struc(n)%noahmp50(t)%qtdrainflx = NoahmpIO%qtiledrain(1,1)
         endif
 
-        ! for MMF groundwater
-        if (NoahmpIO%IOPT_RUNSUB == 5) then
-           NoahMP50_struc(n)%noahmp50(t)%fdepth    = NoahmpIO%fdepthxy(1,1)
-           NoahMP50_struc(n)%noahmp50(t)%eqzwt     = NoahmpIO%eqzwt(1,1)
-           NoahMP50_struc(n)%noahmp50(t)%riverbed  = NoahmpIO%riverbedxy(1,1)
-           NoahMP50_struc(n)%noahmp50(t)%rivercond = NoahmpIO%rivercondxy(1,1)
-           NoahMP50_struc(n)%noahmp50(t)%pexp      = NoahmpIO%pexpxy(1,1)
-           NoahMP50_struc(n)%noahmp50(t)%area      = NoahmpIO%areaxy(1,1)
-           NoahMP50_struc(n)%noahmp50(t)%qrfs      = NoahmpIO%qrfsxy(1,1)
-           NoahMP50_struc(n)%noahmp50(t)%qspring   = NoahmpIO%qspringxy(1,1)
-           NoahMP50_struc(n)%noahmp50(t)%qrf       = NoahmpIO%qrfxy(1,1)
-           NoahMP50_struc(n)%noahmp50(t)%qsprings  = NoahmpIO%qspringsxy(1,1)
-           NoahMP50_struc(n)%noahmp50(t)%qslat     = NoahmpIO%qslatxy(1,1)
-        endif
+     enddo
+     ! Exit tile loop to execute 2-D MMF Groundwater
 
+        ! for MMF groundwater
+        ! TML: Need to remove; MMF cannot be called in tile loop...
+        !if (NoahmpIO%IOPT_RUNSUB == 5) then
+        !   NoahMP50_struc(n)%noahmp50(t)%fdepth    = NoahmpIO%fdepthxy(1,1)
+        !   NoahMP50_struc(n)%noahmp50(t)%eqzwt     = NoahmpIO%eqzwt(1,1)
+        !   NoahMP50_struc(n)%noahmp50(t)%riverbed  = NoahmpIO%riverbedxy(1,1)
+        !   NoahMP50_struc(n)%noahmp50(t)%rivercond = NoahmpIO%rivercondxy(1,1)
+        !   NoahMP50_struc(n)%noahmp50(t)%pexp      = NoahmpIO%pexpxy(1,1)
+        !   NoahMP50_struc(n)%noahmp50(t)%area      = NoahmpIO%areaxy(1,1)
+        !   NoahMP50_struc(n)%noahmp50(t)%qrfs      = NoahmpIO%qrfsxy(1,1)
+        !   NoahMP50_struc(n)%noahmp50(t)%qspring   = NoahmpIO%qspringxy(1,1)
+        !   NoahMP50_struc(n)%noahmp50(t)%qrf       = NoahmpIO%qrfxy(1,1)
+        !   NoahMP50_struc(n)%noahmp50(t)%qsprings  = NoahmpIO%qspringsxy(1,1)
+        !   NoahMP50_struc(n)%noahmp50(t)%qslat     = NoahmpIO%qslatxy(1,1)
+        !endif
+
+    
+     if (NoahmpIO%IOPT_RUNSUB == 5) then 
+        ! determine nrow, ncol 
+        min_row = noahmp50_struc(n)%row_min
+        max_row = noahmp50_struc(n)%row_max
+        min_col = noahmp50_struc(n)%col_min
+        max_col = noahmp50_struc(n)%col_max 
+
+        allocate(   mmf_relsmc(min_col:max_col, 1:NOAHMP50_struc(n)%nsoil, min_row:max_row))
+        allocate(       qrf(min_col:max_col, min_row:max_row))      ! O groundwater - river water flux
+        allocate(   qspring(min_col:max_col, min_row:max_row))      ! O water springing at the surface from groundwater convergence in the column
+
+        ! Grid Dimensions (same as for init.; need to check against earlier versions)
+        NoahmpIO%ids    = NOAHMP50_struc(n)%col_min
+        NoahmpIO%ide    = NOAHMP50_struc(n)%col_max
+        NoahmpIO%jds    = NOAHMP50_struc(n)%row_min
+        NoahmpIO%jde    = NOAHMP50_struc(n)%row_max
+        NoahmpIO%kds    = 1
+        NoahmpIO%kde    = 1
+        NoahmpIO%its    = NOAHMP50_struc(n)%col_min
+        NoahmpIO%ite    = NOAHMP50_struc(n)%col_max
+        NoahmpIO%jts    = NOAHMP50_struc(n)%row_min
+        NoahmpIO%jte    = NOAHMP50_struc(n)%row_max
+        NoahmpIO%kts    = 1
+        NoahmpIO%kte    = 2
+        NoahmpIO%ims    = NOAHMP50_struc(n)%col_min
+        NoahmpIO%ime    = NOAHMP50_struc(n)%col_max
+        NoahmpIO%jms    = NOAHMP50_struc(n)%row_min
+        NoahmpIO%jme    = NOAHMP50_struc(n)%row_max
+        NoahmpIO%kms    = 1
+        NoahmpIO%kme    = 2
+
+       ! Noah-MP IO input variables
+       NoahmpIO%xland          = 1.0 ! the grid is fully filled with land
+       NoahmpIO%nsoil          = NOAHMP50_struc(n)%nsoil
+       NoahmpIO%xice           = 0.0 ! ice fraction is 0
+       NoahmpIO%xice_threshold = 0.5 ! be consistent with hrldas 
+       do l=1, Noahmp50_struc(n)%nsoil 
+           NoahmpIO%DZS(l) = Noahmp50_struc(n)%sldpth(l)
+       enddo
+
+       ! Local Variables
+       isice          = 100 ! this number should not be one of vegetation type id 
+       isurban        = LIS_rc%urbanclass  ! be consistent with hrldas 
+       wtddt = int(LIS_rc%ts/60)
+
+       ! Set 2D MMF Variables
+       do row = min_row, max_row
+           do col = min_col, max_col
+               t = NOAHMP50_struc(n)%rct_idx(col,row) ! rct_idx is col x row TML 
+               if(t .eq. LIS_rc%udef) then ! undefined for land, but maybe still valid for MMF 
+                        NoahmpIO%xland(col,row)     = 2 ! 2 is used for the undefined grid cells in the HRLDAS test case 
+                        NoahmpIO%ISLTYP(col,row)       = NOAHMP50_struc(n)%soil2d(col,row)  ! required by MMF, soil2d is col x row TML  
+                        NoahmpIO%IVGTYP(col,row)       = NOAHMP50_struc(n)%vege2d(col,row)  ! vege2d is col x row TML 
+               else
+                        ! soil type 
+                        NoahmpIO%ISLTYP(col,row)       = NOAHMP50_struc(n)%noahmp50(t)%soiltype 
+                        ! vegetation type 
+                        NoahmpIO%IVGTYP(col,row)       = NOAHMP50_struc(n)%noahmp50(t)%vegetype
+                        ! soil moisture
+                        NoahmpIO%SMOIS(col, :, row)    = NOAHMP50_struc(n)%noahmp50(t)%smc(:)
+                        NoahmpIO%SH2O(col, :, row)     = NOAHMP50_struc(n)%noahmp50(t)%sh2o(:) 
+                        NoahmpIO%SMOISEQ(col, :, row)  = NOAHMP50_struc(n)%noahmp50(t)%smoiseq(:)
+                        ! groundwater
+                        NoahmpIO%SMCWTDXY(col, row)    = NOAHMP50_struc(n)%noahmp50(t)%smcwtd
+                        NoahmpIO%DEEPRECHXY(col, row)  = NOAHMP50_struc(n)%noahmp50(t)%deeprech
+                        NoahmpIO%ZWTXY(col,row)        = noahmp50_struc(n)%noahmp50(t)%zwt
+                        NoahmpIO%RECHXY(col,row)       = noahmp50_struc(n)%noahmp50(t)%rech
+                        NoahmpIO%QSLATXY(col,row)      = noahmp50_struc(n)%noahmp50(t)%qslat
+                        NoahmpIO%QRFSXY(col,row)       = noahmp50_struc(n)%noahmp50(t)%qrfs   
+                        NoahmpIO%QSPRINGSXY(col,row)   = noahmp50_struc(n)%noahmp50(t)%qsprings 
+                        !qrf(col,row)         = noahmp50_struc(n)%noahmp50(t)%qrf
+                        !qspring(col,row)     = noahmp50_struc(n)%noahmp50(t)%qspring
+
+               endif
+
+                    if(NoahmpIO%ISLTYP(col,row) .eq. 14) then
+                        NoahmpIO%SMCWTDXY(col, row)    = 1.0
+                        NoahmpIO%ZWTXY(col,row)        = 0.0 
+                    endif
+
+                    ! MMF parameters may be needed for undefined grid cells 
+                    ridx = row - NOAHMP50_struc(n)%row_min + 1
+                    cidx = col - NOAHMP50_struc(n)%col_min + 1
+                    NoahmpIO%FDEPTHXY(col,row)         = NOAHMP50_struc(n)%fdepth(cidx, ridx)    !! all variables col x row TML 
+                    NoahmpIO%TERRAIN(col,row)          = NOAHMP50_struc(n)%topo(cidx, ridx)
+                    NoahmpIO%AREAXY(col,row)           = NOAHMP50_struc(n)%area(cidx, ridx)
+                    NoahmpIO%RIVERBEDXY(col,row)       = NOAHMP50_struc(n)%riverbed(cidx, ridx)
+                    NoahmpIO%EQZWT(col,row)            = NOAHMP50_struc(n)%eqzwt(cidx, ridx)
+                    NoahmpIO%RIVERCONDXY(col,row)      = NOAHMP50_struc(n)%rivercond(cidx, ridx)
+                    NoahmpIO%RECHCLIM(col,row)         = NOAHMP50_struc(n)%rechclim(cidx, ridx)
+                    NoahmpIO%PEXPXY(col,row)           = NOAHMP50_struc(n)%pexp(cidx, ridx)
+
+                    ! Return dimensions back to 1-D    
+                    NoahmpIO%xstart = 1
+                    NoahmpIO%xend   = 1
+                    NoahmpIO%ystart = 1
+                    NoahmpIO%yend   = 1
+                    NoahmpIO%ids    = NoahmpIO%xstart
+                    NoahmpIO%ide    = NoahmpIO%xend
+                    NoahmpIO%jds    = NoahmpIO%ystart
+                    NoahmpIO%jde    = NoahmpIO%yend
+                    NoahmpIO%kds    = 1
+                    NoahmpIO%kde    = 2
+                    NoahmpIO%its    = NoahmpIO%xstart
+                    NoahmpIO%ite    = NoahmpIO%xend
+                    NoahmpIO%jts    = NoahmpIO%ystart
+                    NoahmpIO%jte    = NoahmpIO%yend
+                    NoahmpIO%kts    = 1
+                    NoahmpIO%kte    = 2
+                    NoahmpIO%ims    = NoahmpIO%xstart
+                    NoahmpIO%ime    = NoahmpIO%xend
+                    NoahmpIO%jms    = NoahmpIO%ystart
+                    NoahmpIO%jme    = NoahmpIO%yend
+                    NoahmpIO%kms    = 1
+                    NoahmpIO%kme    = 2
+
+           enddo ! col loop
+       enddo ! row loop
+
+       ! CALL MMF HERE ...
+  
+       ! get state and output 
+       do row = min_row, max_row
+           do col = min_col, max_col
+               NOAHMP50_struc(n)%eqzwt(col, row) = NoahmpIO%EQZWT(col,row)
+
+               t = NOAHMP50_struc(n)%rct_idx(col,row) ! rct_idx is row major, Shugong Wang 
+               if (t .eq. LIS_rc%udef)  cycle 
+               noahmp50_struc(n)%noahmp50(t)%smc(:)    = NoahmpIO%SMOIS(col, :, row)
+               noahmp50_struc(n)%noahmp50(t)%sh2o(:)   = NoahmpIO%SH2O(col, :, row)
+               noahmp50_struc(n)%noahmp50(t)%smoiseq(:) = NoahmpIO%SMOISEQ(col, :, row)
+               noahmp50_struc(n)%noahmp50(t)%smcwtd    = NoahmpIO%SMCWTDXY(col,row)
+               noahmp50_struc(n)%noahmp50(t)%zwt       = NoahmpIO%ZWTXY(col,row)  !Same variable...
+               noahmp50_struc(n)%noahmp50(t)%deeprech  = NoahmpIO%DEEPRECHXY(col,row)
+               noahmp50_struc(n)%noahmp50(t)%rech      = NoahmpIO%RECHXY(col,row)
+               noahmp50_struc(n)%noahmp50(t)%qslat     = NoahmpIO%QSLATXY(col,row)
+               noahmp50_struc(n)%noahmp50(t)%qrfs      = NoahmpIO%QRFSXY(col,row)
+               noahmp50_struc(n)%noahmp50(t)%qsprings  = NoahmpIO%QSPRINGSXY(col,row)
+               !noahmp50_struc(n)%noahmp50(t)%qrf       = qrf(col,row)
+               !noahmp50_struc(n)%noahmp50(t)%qspring   = qspring(col,row)
+               noahmp50_struc(n)%noahmp50(t)%relsmc(:) = mmf_relsmc(col, :, row)
+           enddo ! col loop
+       enddo ! row loop
+     
+       deallocate ( mmf_relsmc)
+       deallocate (        qrf)
+       deallocate (    qspring)
+
+     endif
+
+     do t = 1, LIS_rc%npatch(n, LIS_rc%lsm_index)
         ! Update RHMin for 557WW
         if (NoahmpIO%T_PHY(1,1,1) .lt. &
              noahmp50_struc(n)%noahmp50(t)%tair_agl_min) then
@@ -920,15 +1098,39 @@ subroutine NoahMP50_main(n)
 
         ! output variable: deeprech (unit=m). ***  recharge to the water table
         !  when groundwater is deep
-        call LIS_diagnoseSurfaceOutputVar(n, t, LIS_MOC_QRECTOGW, &
+        call LIS_diagnoseSurfaceOutputVar(n, t, LIS_MOC_DEEPRECH, &
              value = NoahMP50_struc(n)%noahmp50(t)%deeprech, &
              vlevel=1, unit="m", direction="-", &
              surface_type = LIS_rc%lsm_index)
 
         ! output variable: rech (unit=m). ***  recharge from the water table
         !  when groundwater is shallow
-        call LIS_diagnoseSurfaceOutputVar(n, t, LIS_MOC_QRECFROMGW, &
+        call LIS_diagnoseSurfaceOutputVar(n, t, LIS_MOC_RECH, &
              value = NoahMP50_struc(n)%noahmp50(t)%rech, &
+             vlevel=1, unit="m", direction="-", &
+             surface_type = LIS_rc%lsm_index)
+
+        !output variable: qslat (unit=mm). *** Accumulated Lateral Flow (for MMF Groundwater) 
+        call LIS_diagnoseSurfaceOutputVar(n, t, LIS_MOC_QSLAT, & 
+             value = NoahMP50_struc(n)%noahmp50(t)%qslat, &
+             vlevel=1, unit="mm", direction="-", &
+             surface_type = LIS_rc%lsm_index)
+
+        !output variable: qsprings (unit=mm). *** Accumulated Seeping Water (for MMF Groundwater) 
+        call LIS_diagnoseSurfaceOutputVar(n, t, LIS_MOC_QSPRINGS, & 
+             value = NoahMP50_struc(n)%noahmp50(t)%qsprings, &
+             vlevel=1, unit="mm", direction="-", & 
+             surface_type = LIS_rc%lsm_index)
+
+        !output variable: qrfs (unit=mm). *** Accumulated Flux From Groundwater to Rivers (for MMF Groundwater)
+        call LIS_diagnoseSurfaceOutputVar(n, t, LIS_MOC_QRFS, &
+             value = NoahMP50_struc(n)%noahmp50(t)%qrfs, &
+             vlevel=1, unit="mm", direction="-", & 
+             surface_type = LIS_rc%lsm_index)
+
+        ! output variable: wtd (unit=m). ***  water table depth
+        call LIS_diagnoseSurfaceOutputVar(n, t, LIS_MOC_WTD, &
+             value = NoahMP50_struc(n)%noahmp50(t)%zwt, &
              vlevel=1, unit="m", direction="-", &
              surface_type = LIS_rc%lsm_index)
 
